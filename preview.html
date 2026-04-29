@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>하루 일정 + 고객 구매관리</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, "Noto Sans KR", sans-serif;
+      background: #f7f4ef;
+      color: #2b2926;
+    }
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 16px 60px;
+    }
+    h1 { margin: 0; font-size: 32px; }
+    .sub { color: #746f68; margin-top: 8px; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1.3fr;
+      gap: 18px;
+      margin-top: 18px;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #e4ded5;
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.04);
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 20px;
+    }
+    input, textarea, select {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #ddd4c9;
+      border-radius: 12px;
+      font-size: 14px;
+      outline: none;
+      background: #fff;
+    }
+    textarea { min-height: 80px; resize: vertical; }
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 11px 14px;
+      background: #2b2926;
+      color: white;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    button:hover { opacity: .88; }
+    .danger { background: #b84a3a; }
+    .soft { background: #eee8df; color: #2b2926; }
+    .row { display: grid; gap: 8px; }
+    .form3 { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; }
+    .form4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap: 8px; }
+    .schedule-item, .customer-item, .purchase-item {
+      border: 1px solid #e6dfd6;
+      background: #fff;
+      border-radius: 14px;
+      padding: 12px;
+      margin-top: 9px;
+    }
+    .schedule-item {
+      display: grid;
+      grid-template-columns: 80px 1fr auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .done { text-decoration: line-through; color: #8b8379; }
+    .customer-item {
+      cursor: pointer;
+    }
+    .customer-item.active {
+      background: #2b2926;
+      color: #fff;
+      border-color: #2b2926;
+    }
+    .muted { color: #7c756d; font-size: 13px; }
+    .active .muted { color: #ddd5cb; }
+    .purchase-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .purchase-title { font-weight: 800; font-size: 16px; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .summary {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .pill {
+      background: #eee8df;
+      padding: 8px 11px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    @media (max-width: 850px) {
+      .grid, .form3, .form4 { grid-template-columns: 1fr; }
+      .schedule-item { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>하루 일정 + 고객 구매관리</h1>
+        <div class="sub">설치 없이 브라우저에서 바로 사용하는 보꾸라 업무 기록표</div>
+      </div>
+      <div style="min-width:180px;">
+        <input type="date" id="todayDate">
+      </div>
+    </div>
+
+    <div class="summary">
+      <div class="pill" id="customerCount">고객 0명</div>
+      <div class="pill" id="purchaseCount">구매 0건</div>
+      <div class="pill" id="totalSales">총 구매금액 0원</div>
+    </div>
+
+    <div class="card" style="margin-top:18px;">
+      <h2>오늘 일정</h2>
+      <div class="form3">
+        <input type="time" id="timeInput">
+        <input type="text" id="taskInput" placeholder="할 일 입력">
+        <input type="text" id="noteInput" placeholder="메모">
+        <button onclick="addSchedule()">일정 추가</button>
+      </div>
+      <div id="scheduleList"></div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>고객관리</h2>
+        <div class="row">
+          <input type="text" id="nameInput" placeholder="고객명">
+          <input type="text" id="companyInput" placeholder="업체명">
+          <input type="text" id="phoneInput" placeholder="연락처">
+          <button onclick="addCustomer()">고객 추가</button>
+        </div>
+
+        <div style="margin-top:14px;">
+          <input type="text" id="searchInput" placeholder="고객명 / 업체명 / 연락처 검색" oninput="renderCustomers()">
+        </div>
+
+        <div id="customerList"></div>
+      </div>
+
+      <div class="card">
+        <h2>상품구매 목록</h2>
+        <div id="selectedCustomerBox" class="muted">왼쪽에서 고객을 선택하세요.</div>
+
+        <div id="purchaseForm" style="display:none; margin-top:14px;">
+          <div class="form4">
+            <input type="text" id="productInput" placeholder="상품명">
+            <input type="text" id="optionInput" placeholder="색상/사이즈">
+            <input type="number" id="priceInput" placeholder="금액">
+            <input type="text" id="purchaseMemoInput" placeholder="메모">
+            <button onclick="addPurchase()">구매 추가</button>
+          </div>
+        </div>
+
+        <div id="purchaseList"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:18px;">
+      <h2>하루 마무리 기록</h2>
+      <textarea id="dailyMemo" placeholder="오늘 잘한 일, 아쉬운 점, 내일 할 일을 적어보세요." oninput="saveData()"></textarea>
+    </div>
+
+    <div style="margin-top:16px; display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="soft" onclick="downloadBackup()">백업 파일 저장</button>
+      <button class="danger" onclick="clearAll()">전체 데이터 삭제</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "boccura_schedule_customer_purchase_v1";
+
+    let data = {
+      date: "",
+      schedules: [
+        { time: "09:00", task: "주문 확인", note: "", done: false },
+        { time: "15:00", task: "배송 준비", note: "", done: false }
+      ],
+      customers: [],
+      selectedCustomer: null,
+      dailyMemo: ""
+    };
+
+    function loadData() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try { data = JSON.parse(saved); } catch(e) {}
+      }
+      if (!data.date) data.date = new Date().toISOString().slice(0,10);
+      document.getElementById("todayDate").value = data.date;
+      document.getElementById("dailyMemo").value = data.dailyMemo || "";
+      renderAll();
+    }
+
+    function saveData() {
+      data.date = document.getElementById("todayDate").value;
+      data.dailyMemo = document.getElementById("dailyMemo").value;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      renderSummary();
+    }
+
+    function money(n) {
+      const num = Number(String(n || "0").replace(/,/g, ""));
+      return isNaN(num) ? 0 : num;
+    }
+
+    function renderSummary() {
+      const purchases = data.customers.flatMap(c => c.purchases || []);
+      const total = purchases.reduce((sum, p) => sum + money(p.price), 0);
+      document.getElementById("customerCount").textContent = `고객 ${data.customers.length}명`;
+      document.getElementById("purchaseCount").textContent = `구매 ${purchases.length}건`;
+      document.getElementById("totalSales").textContent = `총 구매금액 ${total.toLocaleString()}원`;
+    }
+
+    function renderSchedules() {
+      const box = document.getElementById("scheduleList");
+      box.innerHTML = "";
+      data.schedules
+        .sort((a,b) => a.time.localeCompare(b.time))
+        .forEach((s, i) => {
+          const div = document.createElement("div");
+          div.className = "schedule-item";
+          div.innerHTML = `
+            <strong>${s.time}</strong>
+            <div>
+              <div class="${s.done ? "done" : ""}">${s.task}</div>
+              <div class="muted">${s.note || ""}</div>
+            </div>
+            <button class="soft" onclick="toggleSchedule(${i})">${s.done ? "완료됨" : "체크"}</button>
+            <button class="danger" onclick="deleteSchedule(${i})">삭제</button>
+          `;
+          box.appendChild(div);
+        });
+    }
+
+    function addSchedule() {
+      const time = document.getElementById("timeInput").value;
+      const task = document.getElementById("taskInput").value.trim();
+      const note = document.getElementById("noteInput").value.trim();
+      if (!time || !task) return alert("시간과 할 일을 입력해주세요.");
+      data.schedules.push({ time, task, note, done: false });
+      document.getElementById("timeInput").value = "";
+      document.getElementById("taskInput").value = "";
+      document.getElementById("noteInput").value = "";
+      saveData();
+      renderSchedules();
+    }
+
+    function toggleSchedule(i) {
+      data.schedules[i].done = !data.schedules[i].done;
+      saveData();
+      renderSchedules();
+    }
+
+    function deleteSchedule(i) {
+      data.schedules.splice(i, 1);
+      saveData();
+      renderSchedules();
+    }
+
+    function renderCustomers() {
+      const box = document.getElementById("customerList");
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      box.innerHTML = "";
+
+      data.customers.forEach((c, i) => {
+        const text = `${c.name} ${c.company} ${c.phone}`.toLowerCase();
+        if (q && !text.includes(q)) return;
+
+        const total = (c.purchases || []).reduce((sum, p) => sum + money(p.price), 0);
+        const div = document.createElement("div");
+        div.className = "customer-item" + (data.selectedCustomer === i ? " active" : "");
+        div.onclick = () => selectCustomer(i);
+        div.innerHTML = `
+          <strong>${c.name}</strong>
+          <div class="muted">${c.company || "업체명 없음"} · ${c.phone || "연락처 없음"}</div>
+          <div class="muted">구매 ${(c.purchases || []).length}건 · ${total.toLocaleString()}원</div>
+        `;
+        box.appendChild(div);
+      });
+    }
+
+    function addCustomer() {
+      const name = document.getElementById("nameInput").value.trim();
+      const company = document.getElementById("companyInput").value.trim();
+      const phone = document.getElementById("phoneInput").value.trim();
+      if (!name) return alert("고객명을 입력해주세요.");
+
+      data.customers.push({ name, company, phone, purchases: [] });
+      data.selectedCustomer = data.customers.length - 1;
+
+      document.getElementById("nameInput").value = "";
+      document.getElementById("companyInput").value = "";
+      document.getElementById("phoneInput").value = "";
+
+      saveData();
+      renderAll();
+    }
+
+    function selectCustomer(i) {
+      data.selectedCustomer = i;
+      saveData();
+      renderAll();
+    }
+
+    function renderSelectedCustomer() {
+      const selected = data.customers[data.selectedCustomer];
+      const box = document.getElementById("selectedCustomerBox");
+      const form = document.getElementById("purchaseForm");
+      const list = document.getElementById("purchaseList");
+
+      if (!selected) {
+        box.textContent = "왼쪽에서 고객을 선택하세요.";
+        form.style.display = "none";
+        list.innerHTML = "";
+        return;
+      }
+
+      form.style.display = "block";
+      box.innerHTML = `<strong>${selected.name}</strong><div class="muted">${selected.company || ""} / ${selected.phone || ""}</div>`;
+      list.innerHTML = "";
+
+      (selected.purchases || []).slice().reverse().forEach((p, reversedIndex) => {
+        const realIndex = selected.purchases.length - 1 - reversedIndex;
+        const div = document.createElement("div");
+        div.className = "purchase-item";
+        div.innerHTML = `
+          <div class="purchase-head">
+            <div>
+              <div class="muted">${p.date}</div>
+              <div class="purchase-title">${p.product}</div>
+              <div class="muted">${p.option || "옵션 없음"}</div>
+              <div><strong>${money(p.price).toLocaleString()}원</strong></div>
+              ${p.memo ? `<div class="muted">메모: ${p.memo}</div>` : ""}
+            </div>
+            <button class="danger" onclick="deletePurchase(${realIndex})">삭제</button>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function addPurchase() {
+      const selected = data.customers[data.selectedCustomer];
+      if (!selected) return alert("고객을 먼저 선택해주세요.");
+
+      const product = document.getElementById("productInput").value.trim();
+      const option = document.getElementById("optionInput").value.trim();
+      const price = document.getElementById("priceInput").value.trim();
+      const memo = document.getElementById("purchaseMemoInput").value.trim();
+
+      if (!product) return alert("상품명을 입력해주세요.");
+
+      selected.purchases.push({
+        date: new Date().toLocaleDateString("ko-KR"),
+        product,
+        option,
+        price,
+        memo
+      });
+
+      document.getElementById("productInput").value = "";
+      document.getElementById("optionInput").value = "";
+      document.getElementById("priceInput").value = "";
+      document.getElementById("purchaseMemoInput").value = "";
+
+      saveData();
+      renderAll();
+    }
+
+    function deletePurchase(i) {
+      const selected = data.customers[data.selectedCustomer];
+      if (!selected) return;
+      selected.purchases.splice(i, 1);
+      saveData();
+      renderAll();
+    }
+
+    function downloadBackup() {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "boccura_customer_purchase_backup.json";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function clearAll() {
+      if (!confirm("정말 전체 데이터를 삭제할까요?")) return;
+      localStorage.removeItem(STORAGE_KEY);
+      location.reload();
+    }
+
+    function renderAll() {
+      renderSummary();
+      renderSchedules();
+      renderCustomers();
+      renderSelectedCustomer();
+    }
+
+    document.getElementById("todayDate").addEventListener("change", saveData);
+    loadData();
+  </script>
+</body>
+</html>
